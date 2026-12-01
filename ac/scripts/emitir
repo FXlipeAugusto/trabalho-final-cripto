@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -lt 3 ]; then
+  echo "Uso: $0 <usuario|servidor> <caminho_csr> <caminho_cert_saida>" >&2
+  exit 1
+fi
+
+ALVO="$1"
+CSR_PATH="$2"
+CERT_OUT="$3"
+
+export AC_DIR="${AC_DIR:-/volumes/ac}"
+SENHA_INTER="${SENHA_AC_INTER:-senha-inter-segura}"
+CNF_INTER="/ac/openssl/intermediaria.cnf"
+
+if [ ! -f "${CSR_PATH}" ]; then
+  echo "[ERRO] CSR nao encontrado: ${CSR_PATH}" >&2
+  exit 1
+fi
+
+if ! openssl req -in "${CSR_PATH}" -noout -verify >/dev/null 2>&1; then
+  echo "[RECUSADO] Assinatura do CSR invalida (falha na prova de posse)." >&2
+  exit 1
+fi
+
+if openssl req -in "${CSR_PATH}" -noout -text | grep -iEq "CA:[[:space:]]*TRUE"; then
+  echo "[RECUSADO] CSR solicita privilegio CA:TRUE, o que e proibido." >&2
+  exit 1
+fi
+
+if [ "${ALVO}" = "servidor" ]; then
+  EXT="server_cert"
+  DIAS=90
+else
+  EXT="usr_cert"
+  DIAS=90
+fi
+
+mkdir -p "$(dirname "${CERT_OUT}")"
+
+openssl ca -batch -config "${CNF_INTER}" \
+  -extensions "${EXT}" \
+  -days "${DIAS}" -notext -md sha256 \
+  -passin "pass:${SENHA_INTER}" \
+  -in "${CSR_PATH}" \
+  -out "${CERT_OUT}"
+
+if [ "${ALVO}" = "servidor" ]; then
+  FULLCHAIN_OUT="${CERT_OUT%.pem}_fullchain.pem"
+  cat "${CERT_OUT}" "${AC_DIR}/intermediaria.pem" > "${FULLCHAIN_OUT}"
+  echo "[OK] Certificado do servidor emitido: ${CERT_OUT} (fullchain: ${FULLCHAIN_OUT})"
+else
+  echo "[OK] Certificado de usuario '${ALVO}' emitido: ${CERT_OUT}"
+fi

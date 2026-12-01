@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export AC_DIR="${AC_DIR:-/volumes/ac}"
+export MATRICULA="${MATRICULA:-20240001}"
+export CN_RAIZ="AC Raiz Mensageiro ${MATRICULA}"
+SENHA_RAIZ="${SENHA_AC_RAIZ:-senha-raiz-segura}"
+SENHA_INTER="${SENHA_AC_INTER:-senha-inter-segura}"
+
+INTER_DIR="${AC_DIR}/intermediaria"
+CNF_RAIZ="/ac/openssl/raiz.cnf"
+CNF_INTER="/ac/openssl/intermediaria.cnf"
+
+mkdir -p "${INTER_DIR}"/{certs,crl,csr,newcerts,private}
+chmod 700 "${INTER_DIR}/private"
+
+[ -f "${INTER_DIR}/index.txt" ] || touch "${INTER_DIR}/index.txt"
+[ -f "${INTER_DIR}/serial" ]    || echo "1000" > "${INTER_DIR}/serial"
+[ -f "${INTER_DIR}/crlnumber" ] || echo "1000" > "${INTER_DIR}/crlnumber"
+
+openssl ecparam -name prime256v1 -genkey -noout | \
+  openssl pkcs8 -topk8 -v2 aes-256-cbc \
+    -passout "pass:${SENHA_INTER}" \
+    -out "${INTER_DIR}/private/intermediaria.key.pem"
+chmod 400 "${INTER_DIR}/private/intermediaria.key.pem"
+
+openssl req -config "${CNF_INTER}" -new -sha256 \
+  -key "${INTER_DIR}/private/intermediaria.key.pem" \
+  -passin "pass:${SENHA_INTER}" \
+  -out "${INTER_DIR}/csr/intermediaria.csr.pem"
+
+openssl ca -batch -config "${CNF_RAIZ}" \
+  -extensions v3_intermediate_ca \
+  -days 1825 -notext -md sha384 \
+  -passin "pass:${SENHA_RAIZ}" \
+  -in "${INTER_DIR}/csr/intermediaria.csr.pem" \
+  -out "${INTER_DIR}/certs/intermediaria.cert.pem"
+
+cp "${INTER_DIR}/certs/intermediaria.cert.pem" "${AC_DIR}/intermediaria.pem"
+cat "${AC_DIR}/intermediaria.pem" "${AC_DIR}/raiz.pem" > "${AC_DIR}/cadeia_ac.pem"
+
+/ac/scripts/gerar_lcr
+
+echo "[OK] AC Intermediaria criada e assinada pela AC Raiz."

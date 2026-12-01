@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export AC_DIR="${AC_DIR:-/volumes/ac}"
+SENHA_INTER="${SENHA_AC_INTER:-senha-inter-segura}"
+INTER_DIR="${AC_DIR}/intermediaria"
+CNF_INTER="/ac/openssl/intermediaria.cnf"
+
+openssl ca -config "${CNF_INTER}" \
+  -gencrl \
+  -passin "pass:${SENHA_INTER}" \
+  -out "${INTER_DIR}/crl/intermediaria.crl.pem"
+
+cp "${INTER_DIR}/crl/intermediaria.crl.pem" "${AC_DIR}/lcr_intermediaria.pem"
+
+if [ -f "${AC_DIR}/lcr_raiz.pem" ]; then
+  cat "${AC_DIR}/lcr_intermediaria.pem" "${AC_DIR}/lcr_raiz.pem" > "${AC_DIR}/lcr_completa.pem"
+fi
+
+echo "[OK] LCR atualizada em ${AC_DIR}/lcr_intermediaria.pem"

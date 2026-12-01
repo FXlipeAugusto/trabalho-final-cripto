@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [ "$#" -lt 1 ]; then
+  echo "Uso: $0 <numero_de_serie_hex>" >&2
+  exit 1
+fi
+
+SERIAL_RAW="$1"
+SERIAL_HEX="$(echo "${SERIAL_RAW}" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
+
+export AC_DIR="${AC_DIR:-/volumes/ac}"
+SENHA_INTER="${SENHA_AC_INTER:-senha-inter-segura}"
+INTER_DIR="${AC_DIR}/intermediaria"
+CNF_INTER="/ac/openssl/intermediaria.cnf"
+
+CERT_FILE="${INTER_DIR}/newcerts/${SERIAL_HEX}.pem"
+
+if [ ! -f "${CERT_FILE}" ]; then
+  echo "[ERRO] Certificado com serial '${SERIAL_HEX}' nao encontrado em ${INTER_DIR}/newcerts/." >&2
+  exit 1
+fi
+
+openssl ca -batch -config "${CNF_INTER}" \
+  -passin "pass:${SENHA_INTER}" \
+  -revoke "${CERT_FILE}" \
+  -crl_reason cessationOfOperation
+
+/ac/scripts/gerar_lcr
+
+echo "[OK] Certificado serial ${SERIAL_HEX} revogado e LCR atualizada."

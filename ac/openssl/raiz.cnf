@@ -1,0 +1,56 @@
+[ ca ]
+default_ca = CA_raiz
+
+[ CA_raiz ]
+dir               = $ENV::AC_DIR/raiz
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+database          = $dir/index.txt
+serial            = $dir/serial
+crlnumber         = $dir/crlnumber
+crl               = $dir/crl/raiz.crl.pem
+private_key       = $dir/private/raiz.key.pem
+certificate       = $dir/certs/raiz.cert.pem
+default_md        = sha384
+name_opt          = ca_default
+cert_opt          = ca_default
+default_days      = 1825
+default_crl_days  = 30
+preserve          = no
+policy            = policy_loose
+
+[ policy_loose ]
+countryName             = optional
+stateOrProvinceName     = optional
+localityName            = optional
+organizationName        = optional
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+default_md          = sha384
+string_mask         = utf8only
+distinguished_name  = req_distinguished_name
+x509_extensions     = v3_ca
+prompt              = no
+
+[ req_distinguished_name ]
+O  = Rede Cerrado Saude
+CN = $ENV::CN_RAIZ
+
+[ v3_ca ]
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:TRUE
+keyUsage               = critical, keyCertSign, cRLSign
+
+[ v3_intermediate_ca ]
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid:always,issuer
+basicConstraints       = critical, CA:TRUE, pathlen:0
+keyUsage               = critical, keyCertSign, cRLSign
+
+[ crl_ext ]
+authorityKeyIdentifier = keyid:always

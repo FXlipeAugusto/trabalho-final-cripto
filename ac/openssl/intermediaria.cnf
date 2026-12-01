@@ -1,0 +1,59 @@
+[ ca ]
+default_ca = CA_intermediaria
+
+[ CA_intermediaria ]
+dir               = $ENV::AC_DIR/intermediaria
+certs             = $dir/certs
+crl_dir           = $dir/crl
+new_certs_dir     = $dir/newcerts
+database          = $dir/index.txt
+serial            = $dir/serial
+crlnumber         = $dir/crlnumber
+crl               = $dir/crl/intermediaria.crl.pem
+private_key       = $dir/private/intermediaria.key.pem
+certificate       = $dir/certs/intermediaria.cert.pem
+default_md        = sha256
+name_opt          = ca_default
+cert_opt          = ca_default
+default_days      = 90
+default_crl_days  = 30
+preserve          = no
+policy            = policy_loose
+copy_extensions   = copy
+
+[ policy_loose ]
+countryName             = optional
+stateOrProvinceName     = optional
+localityName            = optional
+organizationName        = optional
+organizationalUnitName  = optional
+commonName              = supplied
+emailAddress            = optional
+
+[ req ]
+default_md          = sha256
+string_mask         = utf8only
+distinguished_name  = req_distinguished_name
+prompt              = no
+
+[ req_distinguished_name ]
+O  = Rede Cerrado Saude
+CN = AC Intermediaria Mensageiro
+
+[ server_cert ]
+basicConstraints       = critical, CA:FALSE
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid,issuer:always
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = serverAuth
+subjectAltName         = DNS:mensageiro.lab
+
+[ usr_cert ]
+basicConstraints       = critical, CA:FALSE
+subjectKeyIdentifier   = hash
+authorityKeyIdentifier = keyid,issuer
+keyUsage               = critical, digitalSignature
+extendedKeyUsage       = clientAuth
+
+[ crl_ext ]
+authorityKeyIdentifier = keyid:always

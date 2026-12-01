@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+export AC_DIR="${AC_DIR:-/volumes/ac}"
+export MATRICULA="${MATRICULA:-20240001}"
+export CN_RAIZ="AC Raiz Mensageiro ${MATRICULA}"
+SENHA_RAIZ="${SENHA_AC_RAIZ:-senha-raiz-segura}"
+
+RAIZ_DIR="${AC_DIR}/raiz"
+CNF="/ac/openssl/raiz.cnf"
+
+mkdir -p "${RAIZ_DIR}"/{certs,crl,newcerts,private}
+chmod 700 "${RAIZ_DIR}/private"
+
+[ -f "${RAIZ_DIR}/index.txt" ] || touch "${RAIZ_DIR}/index.txt"
+[ -f "${RAIZ_DIR}/serial" ]    || echo "1000" > "${RAIZ_DIR}/serial"
+[ -f "${RAIZ_DIR}/crlnumber" ] || echo "1000" > "${RAIZ_DIR}/crlnumber"
+
+openssl ecparam -name secp384r1 -genkey -noout | \
+  openssl pkcs8 -topk8 -v2 aes-256-cbc \
+    -passout "pass:${SENHA_RAIZ}" \
+    -out "${RAIZ_DIR}/private/raiz.key.pem"
+chmod 400 "${RAIZ_DIR}/private/raiz.key.pem"
+
+openssl req -config "${CNF}" \
+  -key "${RAIZ_DIR}/private/raiz.key.pem" \
+  -passin "pass:${SENHA_RAIZ}" \
+  -new -x509 -days 3650 -sha384 -extensions v3_ca \
+  -out "${RAIZ_DIR}/certs/raiz.cert.pem"
+
+openssl ca -config "${CNF}" \
+  -gencrl \
+  -passin "pass:${SENHA_RAIZ}" \
+  -out "${RAIZ_DIR}/crl/raiz.crl.pem"
+
+cp "${RAIZ_DIR}/certs/raiz.cert.pem" "${AC_DIR}/raiz.pem"
+cp "${RAIZ_DIR}/crl/raiz.crl.pem"   "${AC_DIR}/lcr_raiz.pem"
+
+echo "[OK] AC Raiz criada: CN=${CN_RAIZ}"
