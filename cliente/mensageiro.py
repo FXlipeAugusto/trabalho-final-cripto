@@ -3,6 +3,7 @@ import base64
 import copy
 import datetime
 import getpass
+import hashlib
 import json
 import logging
 import os
@@ -110,6 +111,16 @@ def cmd_registrar(args):
     email = f"{usuario}@cerradosaude.lab"
     paths = caminhos_usuario(usuario)
     os.makedirs(paths["base"], exist_ok=True)
+
+    # Idempotencia: o cofre so existe apos um registro bem-sucedido
+    # completo (chaves + certificado + publicacao no servidor). Se ele ja
+    # existe, nao ha nada a fazer; reexecutar geraria um par de chaves novo
+    # sem reemitir o certificado (que ficaria orfao do antigo), deixando o
+    # cofre inutilizavel.
+    if os.path.exists(paths["cofre"]):
+        print(f"[INFO] Usuario '{usuario}' ja registrado (cofre existente em {paths['cofre']}).")
+        return
+
     senha = obter_senha(usuario)
 
     priv_tls, priv_ed, priv_x = cripto.gerar_chaves_usuario()
@@ -118,18 +129,21 @@ def cmd_registrar(args):
     with open(paths["csr"], "wb") as f:
         f.write(csr_pem)
 
-    # Solicita emissao do certificado pela AC intermediaria
-    if not os.path.exists(paths["cert"]):
-        emitir_script = "/ac/scripts/emitir"
-        if os.path.exists(emitir_script):
-            subprocess.run(
-                [emitir_script, usuario, paths["csr"], paths["cert"]],
-                check=True,
-            )
-        else:
-            raise FileNotFoundError(
-                f"Certificado {paths['cert']} nao encontrado e script {emitir_script} indisponivel."
-            )
+    # Solicita emissao do certificado pela AC intermediaria. Sempre reemite
+    # a partir do CSR recem-gerado acima: como nao ha cofre ainda (ver
+    # guarda de idempotencia no topo), um cert.pem porventura deixado por
+    # uma tentativa anterior interrompida nao corresponderia a esta nova
+    # chave privada.
+    emitir_script = "/ac/scripts/emitir"
+    if os.path.exists(emitir_script):
+        subprocess.run(
+            [emitir_script, usuario, paths["csr"], paths["cert"]],
+            check=True,
+        )
+    else:
+        raise FileNotFoundError(
+            f"Certificado {paths['cert']} nao encontrado e script {emitir_script} indisponivel."
+        )
 
     with open(paths["cert"], "r", encoding="utf-8") as f:
         cert_pem = f.read()
@@ -194,10 +208,8 @@ def cmd_enviar(args):
             print(f"[INFO] Chave publica de '{destinatario}' fixada (TOFU): {fingerprint[:16]}...")
         elif keys_fixadas[destinatario] != fingerprint:
             print(
-                f"[ALERTA DE SEGURANCA] A chave publica de '{destinatario}' foi alterada!
-"
-                f"  Anterior: {keys_fixadas[destinatario]}
-"
+                f"[ALERTA DE SEGURANCA] A chave publica de '{destinatario}' foi alterada!\n"
+                f"  Anterior: {keys_fixadas[destinatario]}\n"
                 f"  Atual:    {fingerprint}"
             )
             if not getattr(args, "forcar_troca", False):
@@ -326,7 +338,13 @@ def cmd_atacar(args):
     if cenario == "sem-certificado":
         try:
             r = requests.get(f"{SERVIDOR_URL}/chaves", verify=raiz_path, timeout=5)
-            print(f"[ataque {cenario}] FALHOU: conexao aceita (HTTP {r.status_code})")
+            # Em TLS 1.3, "ssl_verify_client on" no Nginx ainda conclui o
+            # handshake sem certificado de cliente e so recusa a requisicao
+            # HTTP (400); a conexao TCP/TLS nao é necessariamente derrubada.
+            if r.status_code >= 400:
+                print(f"[ataque {cenario}] BLOQUEADO: proxy recusou a requisicao sem certificado (HTTP {r.status_code})")
+            else:
+                print(f"[ataque {cenario}] FALHOU: conexao aceita (HTTP {r.status_code})")
         except Exception as e:
             print(f"[ataque {cenario}] BLOQUEADO: conexao recusada pelo proxy ({type(e).__name__})")
 
@@ -366,7 +384,10 @@ def cmd_atacar(args):
         sess, tc, tk = criar_sessao_mtls("alice", key_pem, cert_pem)
         try:
             r = sess.get(f"{SERVIDOR_URL}/chaves", timeout=5)
-            print(f"[ataque {cenario}] FALHOU: conexao aceita (HTTP {r.status_code})")
+            if r.status_code >= 400:
+                print(f"[ataque {cenario}] BLOQUEADO: certificado de AC falsa recusado pelo proxy (HTTP {r.status_code})")
+            else:
+                print(f"[ataque {cenario}] FALHOU: conexao aceita (HTTP {r.status_code})")
         except Exception as e:
             print(f"[ataque {cenario}] BLOQUEADO: certificado de AC falsa recusado pelo proxy ({type(e).__name__})")
         finally:

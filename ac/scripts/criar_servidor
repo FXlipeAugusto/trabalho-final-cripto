@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Emite a identidade TLS do servidor (usada pelo Nginx em proxy/) a partir
+# da AC intermediaria. Necessario para a integracao (parte 5): nada nas
+# partes 1-4 gerava a chave/certificado que o proxy exige em nginx.conf
+# (servidor.key.pem e servidor.cert_fullchain.pem).
+set -euo pipefail
+
+export AC_DIR="${AC_DIR:-/volumes/ac}"
+SRV_DIR="${AC_DIR}/servidor_tls"
+CERT_OUT="${AC_DIR}/servidor.cert.pem"
+KEY_OUT="${AC_DIR}/servidor.key.pem"
+FULLCHAIN_OUT="${AC_DIR}/servidor.cert_fullchain.pem"
+
+if [ -f "${KEY_OUT}" ] && [ -f "${FULLCHAIN_OUT}" ]; then
+  echo "[OK] Identidade TLS do servidor ja existe, nada a fazer."
+  exit 0
+fi
+
+mkdir -p "${SRV_DIR}/private"
+chmod 700 "${SRV_DIR}/private"
+
+openssl ecparam -name prime256v1 -genkey -noout \
+  -out "${SRV_DIR}/private/servidor.key.pem"
+chmod 400 "${SRV_DIR}/private/servidor.key.pem"
+
+openssl req -new -sha256 \
+  -key "${SRV_DIR}/private/servidor.key.pem" \
+  -subj "/O=Rede Cerrado Saude/CN=mensageiro.lab" \
+  -out "${SRV_DIR}/servidor.csr.pem"
+
+# A extensao [server_cert] do intermediaria.cnf ja fixa
+# subjectAltName = DNS:mensageiro.lab, entao o CSR nao precisa declara-lo.
+/ac/scripts/emitir servidor "${SRV_DIR}/servidor.csr.pem" "${CERT_OUT}"
+
+cp "${SRV_DIR}/private/servidor.key.pem" "${KEY_OUT}"
+chmod 400 "${KEY_OUT}"
+
+echo "[OK] Identidade TLS do servidor (mensageiro.lab) pronta em ${AC_DIR}/."

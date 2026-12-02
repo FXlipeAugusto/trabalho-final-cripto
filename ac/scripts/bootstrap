@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Ponto de entrada do container ac/ no docker-compose (parte 5 - integracao).
+# Monta a PKI completa de forma idempotente (reaproveita o volume se ja
+# existir) e mantem o container de pe para permitir `docker compose exec ac
+# /ac/scripts/<script>` (emitir, revogar, gerar_lcr) durante os testes.
+set -euo pipefail
+
+export AC_DIR="${AC_DIR:-/volumes/ac}"
+mkdir -p "${AC_DIR}"
+
+if [ ! -f "${AC_DIR}/raiz.pem" ]; then
+  echo "[bootstrap] Criando AC Raiz..."
+  /ac/scripts/criar_raiz
+else
+  echo "[bootstrap] AC Raiz ja existe, pulando."
+fi
+
+if [ ! -f "${AC_DIR}/intermediaria.pem" ]; then
+  echo "[bootstrap] Criando AC Intermediaria..."
+  /ac/scripts/criar_intermediaria
+else
+  echo "[bootstrap] AC Intermediaria ja existe, pulando."
+fi
+
+echo "[bootstrap] Emitindo identidade TLS do servidor (proxy)..."
+/ac/scripts/criar_servidor
+
+echo "[bootstrap] PKI pronta. AC permanece em execucao para 'docker compose exec'."
+exec sleep infinity
