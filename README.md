@@ -160,29 +160,4 @@ de pastas no Git — veja `volumes/README.md`).
 | `SENHA_AC_INTER` | `ac`, `cliente` | Senha da chave privada da CA Intermediária (o `cliente` também precisa dela porque o comando `registrar` aciona `/ac/scripts/emitir` localmente) |
 | `SENHA_<USUARIO>` | `cliente` | Senha do cofre local de cada usuário (opcional; sem ela, é pedida interativamente) |
 
-## 7. Notas de integração
 
-Durante a integração dos quatro primeiros módulos, dois ajustes foram
-necessários para que tudo funcionasse junto, sem alterar o comportamento
-pretendido de nenhuma parte:
-
-- O `Dockerfile` do `servidor/` sobe o Uvicorn na porta 5000, mas o
-  `proxy/nginx.conf` já aponta para `servidor:8000`. Em vez de editar um
-  dos dois, o `docker-compose.yml` sobrescreve o comando de subida do
-  `servidor` para usar a porta 8000.
-- Nada nas partes 1-4 gerava a identidade TLS que o Nginx exige
-  (`servidor.key.pem` / `servidor.cert_fullchain.pem`). Foi adicionado
-  `ac/scripts/criar_servidor` (emite essa identidade via AC intermediária)
-  e `ac/scripts/bootstrap` (orquestra `criar_raiz` → `criar_intermediaria` →
-  `criar_servidor` de forma idempotente), usado como entrypoint do
-  container `ac`.
-
-Também foram corrigidos, durante os testes de ponta a ponta desta
-integração, três bugs pontuais em `cliente/mensageiro.py` que impediam o
-sistema de funcionar ou relatavam resultados incorretos nos ataques
-simulados: uma string multi-linha inválida no alerta de troca de chave, um
-`import hashlib` ausente (quebrava o cenário `trocar-chave`), e o critério
-de sucesso dos cenários `sem-certificado`/`ac-falsa` (em TLS 1.3 o Nginx
-conclui o handshake e só recusa a requisição HTTP com 400, em vez de
-derrubar a conexão — o script considerava isso uma falha de defesa quando
-na verdade é o bloqueio funcionando).
