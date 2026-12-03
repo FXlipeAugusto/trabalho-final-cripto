@@ -21,6 +21,6 @@ COPY cliente/cripto.py cliente/mensageiro.py ./
 # /ac/scripts/emitir dentro do proprio container do cliente.
 COPY ac/scripts/ /ac/scripts/
 COPY ac/openssl/ /ac/openssl/
-RUN chmod +x /ac/scripts/*
+RUN sed -i 's/\r$//' /ac/scripts/* && chmod +x /ac/scripts/*
 
 CMD ["sleep", "infinity"]

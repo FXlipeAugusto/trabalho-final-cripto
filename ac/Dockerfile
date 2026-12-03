@@ -7,6 +7,6 @@ WORKDIR /ac
 COPY openssl/ /ac/openssl/
 COPY scripts/ /ac/scripts/
 
-RUN chmod +x /ac/scripts/*
+RUN sed -i 's/\r$//' /ac/scripts/* && chmod +x /ac/scripts/*
 
 CMD ["sleep", "infinity"]

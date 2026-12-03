@@ -1,15 +1,28 @@
-# Dados persistentes e segredos gerados em tempo de execucao (parte 6).
-# So os .gitkeep e o README.md de volumes/ sao versionados; tudo o que os
-# containers criam ali (chaves privadas, certificados, cofres, mensagens,
-# logs) fica fora do repositorio.
+# Segredos e configuracoes locais
+.env
+.env.*
+!.env.example
+
+# Dados gerados em runtime
 volumes/ac/**
 !volumes/ac/.gitkeep
 volumes/servidor/**
 !volumes/servidor/.gitkeep
 volumes/dados_*/
+*.key
+*.key.pem
+*.csr
+*.csr.pem
+*.enc
 
-# Segredos locais (nao commitar senhas reais de laboratorio/producao)
-.env.local
-
+# Python
 __pycache__/
-*.pyc
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# SO/editor
+.DS_Store
+Thumbs.db
+.vscode/
